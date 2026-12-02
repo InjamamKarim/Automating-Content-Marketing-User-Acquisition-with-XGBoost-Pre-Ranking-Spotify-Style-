@@ -1,0 +1,99 @@
+seed: 42
+
+simulation:
+  n_artists: 120
+  n_days: 60
+  n_campaigns_per_day: 6
+  top_k_select: 8
+  max_artists_per_genre: 2
+  experimental_holdout_fraction: 0.20
+  artist_embedding_dim: 16
+  template_embedding_dim: 16
+
+markets:
+  - US
+  - GB
+  - DE
+  - BR
+  - JP
+  - MX
+
+channels:
+  - Facebook
+  - Google_UAC
+  - TikTok
+
+operating_systems:
+  - iOS
+  - Android
+
+placements:
+  - Feed
+  - Stories
+  - Reels
+  - Search
+
+budget_tiers:
+  - Low
+  - Medium
+  - High
+
+genres:
+  - Pop
+  - Hip-Hop
+  - Rock
+  - Latin
+  - Electronic
+  - Indie
+  - K-Pop
+  - R&B
+
+creatives:
+  aspect_ratios:
+    - "1:1"
+    - "9:16"
+    - "4:5"
+    - "16:9"
+  themes:
+    - "Artist Spotlight"
+    - "New Release"
+    - "Top Hits"
+    - "Mood Playlist"
+  visual_styles:
+    - "Minimalist"
+    - "Neon Duotone"
+    - "Editorial"
+    - "High Contrast"
+  animation_types:
+    - "Static"
+    - "Kinetic Text"
+    - "Motion Cover"
+  languages:
+    - "en"
+    - "es"
+    - "de"
+    - "ja"
+    - "pt"
+
+model:
+  objective: "reg:squarederror"
+  lookback_windows: [7, 14, 30]
+  optuna_trials: 50
+  max_depth_range: [4, 6]
+  learning_rate_range: [0.02, 0.15]
+  subsample_range: [0.7, 1.0]
+  colsample_bytree_range: [0.7, 1.0]
+  n_estimators_range: [100, 350]
+
+evaluation:
+  alpha: 0.05
+  power: 0.80
+  target_relative_cpr_reduction: 0.10
+  mde_relative_cpr_reduction: 0.04
+  n_bootstrap: 1000
+  sequential_looks: 4
+
+drift:
+  psi_warning_threshold: 0.10
+  psi_alert_threshold: 0.25
+  ks_alpha: 0.01

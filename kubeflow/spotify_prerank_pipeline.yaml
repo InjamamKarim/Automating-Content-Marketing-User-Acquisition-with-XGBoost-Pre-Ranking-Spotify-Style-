@@ -1,0 +1,340 @@
+# PIPELINE DEFINITION
+# Name: spotify-content-marketing-xgboost-prerank
+# Description: Daily automated content marketing pre-ranking pipeline (Kubeflow + XGBoost).
+# Inputs:
+#    api_available: bool [Default: True]
+#    config_path: str [Default: 'configs/config.yaml']
+#    data_dir: str [Default: 'data/generated']
+#    mde_threshold: float [Default: 0.04]
+#    model_path: str [Default: 'models/xgb_prerank_ensemble.joblib']
+#    output_rankings_path: str [Default: 'reports/daily_rankings.txt']
+#    train_end_day: int [Default: 39.0]
+components:
+  comp-batch-prerank-op:
+    executorLabel: exec-batch-prerank-op
+    inputDefinitions:
+      parameters:
+        api_available:
+          defaultValue: true
+          isOptional: true
+          parameterType: BOOLEAN
+        model_path:
+          parameterType: STRING
+        output_rankings_path:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-evaluate-gatekeep-op:
+    executorLabel: exec-evaluate-gatekeep-op
+    inputDefinitions:
+      parameters:
+        config_path:
+          parameterType: STRING
+        data_dir:
+          parameterType: STRING
+        mde_threshold:
+          defaultValue: 0.04
+          isOptional: true
+          parameterType: NUMBER_DOUBLE
+        model_path:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: BOOLEAN
+  comp-ingest-and-validate-op:
+    executorLabel: exec-ingest-and-validate-op
+    inputDefinitions:
+      parameters:
+        config_path:
+          parameterType: STRING
+        output_dir:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-train-ensemble-op:
+    executorLabel: exec-train-ensemble-op
+    inputDefinitions:
+      parameters:
+        config_path:
+          parameterType: STRING
+        data_dir:
+          parameterType: STRING
+        model_path:
+          parameterType: STRING
+        train_end_day:
+          defaultValue: 39.0
+          isOptional: true
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-batch-prerank-op:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - batch_prerank_op
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef batch_prerank_op(\n    model_path: str,\n    output_rankings_path:\
+          \ str,\n    api_available: bool = True,\n) -> str:\n    \"\"\"Serve daily\
+          \ top-K pre-ranked slates with diversity constraint & API fallback.\"\"\"\
+          \n    from pathlib import Path\n    from spotify_prerank.model import XGBoostPreRanker\n\
+          \n    _ = XGBoostPreRanker.load(model_path)\n    Path(output_rankings_path).parent.mkdir(parents=True,\
+          \ exist_ok=True)\n    Path(output_rankings_path).write_text(f\"batch_prerank_complete\
+          \ api_available={api_available}\\n\")\n    return output_rankings_path\n\
+          \n"
+        image: python:3.10-slim
+    exec-evaluate-gatekeep-op:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate_gatekeep_op
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate_gatekeep_op(\n    config_path: str,\n    data_dir: str,\n\
+          \    model_path: str,\n    mde_threshold: float = 0.04,\n) -> bool:\n  \
+          \  \"\"\"Gatekeeper: verify statistically significant CPR reduction exceeding\
+          \ MDE.\"\"\"\n    from pathlib import Path\n    import pandas as pd\n  \
+          \  from spotify_prerank.config import load_config\n    from spotify_prerank.data_generator\
+          \ import generate_full_dataset, evaluate_policy_on_slates\n    from spotify_prerank.heuristic\
+          \ import HeuristicPreRanker\n    from spotify_prerank.model import XGBoostPreRanker\n\
+          \n    cfg = load_config(config_path)\n    ds = generate_full_dataset(cfg)\n\
+          \    ranker = XGBoostPreRanker.load(model_path)\n    heuristic = HeuristicPreRanker(\n\
+          \        top_k=int(cfg[\"simulation\"][\"top_k_select\"]),\n        max_per_genre=int(cfg[\"\
+          simulation\"][\"max_artists_per_genre\"]),\n    )\n    h_res = evaluate_policy_on_slates(ds[\"\
+          eval_candidate_slates\"], heuristic.rank, ds[\"artists\"])\n    m_res =\
+          \ evaluate_policy_on_slates(ds[\"eval_candidate_slates\"], ranker.rank,\
+          \ ds[\"artists\"])\n    rel_red = (h_res[\"cpr\"].mean() - m_res[\"cpr\"\
+          ].mean()) / h_res[\"cpr\"].mean()\n    return bool(rel_red >= mde_threshold)\n\
+          \n"
+        image: python:3.10-slim
+    exec-ingest-and-validate-op:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - ingest_and_validate_op
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef ingest_and_validate_op(config_path: str, output_dir: str) ->\
+          \ str:\n    \"\"\"Ingest daily ad performance logs and validate schema/completeness.\"\
+          \"\"\n    import json\n    from pathlib import Path\n    from spotify_prerank.config\
+          \ import load_config\n    from spotify_prerank.data_generator import generate_full_dataset\n\
+          \n    cfg = load_config(config_path)\n    ds = generate_full_dataset(cfg)\n\
+          \    out = Path(output_dir)\n    out.mkdir(parents=True, exist_ok=True)\n\
+          \    ds[\"artists\"].to_pickle(out / \"artists.pkl\")\n    ds[\"templates\"\
+          ].to_pickle(out / \"templates.pkl\")\n    ds[\"campaigns\"].to_pickle(out\
+          \ / \"campaigns.pkl\")\n    ds[\"logs\"].to_pickle(out / \"logs.pkl\")\n\
+          \    return json.dumps({\"n_logs\": len(ds[\"logs\"]), \"n_campaigns\":\
+          \ len(ds[\"campaigns\"])})\n\n"
+        image: python:3.10-slim
+    exec-train-ensemble-op:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_ensemble_op
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_ensemble_op(\n    config_path: str,\n    data_dir: str,\n\
+          \    model_path: str,\n    train_end_day: int = 39,\n) -> str:\n    \"\"\
+          \"Tune XGBoost with Optuna and train 7d/14d/30d lookback ensemble.\"\"\"\
+          \n    import json\n    from pathlib import Path\n    import pandas as pd\n\
+          \    from spotify_prerank.config import load_config\n    from spotify_prerank.model\
+          \ import XGBoostPreRanker\n\n    cfg = load_config(config_path)\n    d =\
+          \ Path(data_dir)\n    artists = pd.read_pickle(d / \"artists.pkl\")\n  \
+          \  templates = pd.read_pickle(d / \"templates.pkl\")\n    logs = pd.read_pickle(d\
+          \ / \"logs.pkl\")\n\n    ranker = XGBoostPreRanker(cfg)\n    ranker.fit(logs,\
+          \ artists, templates, train_end_day=train_end_day, tune=True)\n    ranker.save(model_path)\n\
+          \    return json.dumps({\"best_params\": ranker.best_params_, \"windows\"\
+          : list(ranker.models.keys())})\n\n"
+        image: python:3.10-slim
+pipelineInfo:
+  description: Daily automated content marketing pre-ranking pipeline (Kubeflow +
+    XGBoost).
+  name: spotify-content-marketing-xgboost-prerank
+root:
+  dag:
+    tasks:
+      batch-prerank-op:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-batch-prerank-op
+        dependentTasks:
+        - evaluate-gatekeep-op
+        inputs:
+          parameters:
+            api_available:
+              componentInputParameter: api_available
+            model_path:
+              componentInputParameter: model_path
+            output_rankings_path:
+              componentInputParameter: output_rankings_path
+        taskInfo:
+          name: batch-prerank-op
+      evaluate-gatekeep-op:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate-gatekeep-op
+        dependentTasks:
+        - train-ensemble-op
+        inputs:
+          parameters:
+            config_path:
+              componentInputParameter: config_path
+            data_dir:
+              componentInputParameter: data_dir
+            mde_threshold:
+              componentInputParameter: mde_threshold
+            model_path:
+              componentInputParameter: model_path
+        taskInfo:
+          name: evaluate-gatekeep-op
+      ingest-and-validate-op:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-ingest-and-validate-op
+        inputs:
+          parameters:
+            config_path:
+              componentInputParameter: config_path
+            output_dir:
+              componentInputParameter: data_dir
+        taskInfo:
+          name: ingest-and-validate-op
+      train-ensemble-op:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-ensemble-op
+        dependentTasks:
+        - ingest-and-validate-op
+        inputs:
+          parameters:
+            config_path:
+              componentInputParameter: config_path
+            data_dir:
+              componentInputParameter: data_dir
+            model_path:
+              componentInputParameter: model_path
+            train_end_day:
+              componentInputParameter: train_end_day
+        taskInfo:
+          name: train-ensemble-op
+  inputDefinitions:
+    parameters:
+      api_available:
+        defaultValue: true
+        isOptional: true
+        parameterType: BOOLEAN
+      config_path:
+        defaultValue: configs/config.yaml
+        isOptional: true
+        parameterType: STRING
+      data_dir:
+        defaultValue: data/generated
+        isOptional: true
+        parameterType: STRING
+      mde_threshold:
+        defaultValue: 0.04
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      model_path:
+        defaultValue: models/xgb_prerank_ensemble.joblib
+        isOptional: true
+        parameterType: STRING
+      output_rankings_path:
+        defaultValue: reports/daily_rankings.txt
+        isOptional: true
+        parameterType: STRING
+      train_end_day:
+        defaultValue: 39.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.2

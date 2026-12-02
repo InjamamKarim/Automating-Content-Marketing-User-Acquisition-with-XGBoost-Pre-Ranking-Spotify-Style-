@@ -1,0 +1,5 @@
+look,information_fraction,n_campaigns,z_observed,obf_z_boundary,boundary_crossed
+1,0.25,30,6.67,3.92,True
+2,0.5,60,7.802,2.772,True
+3,0.75,90,10.07,2.263,True
+4,1.0,120,12.406,1.96,True

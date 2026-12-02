@@ -1,0 +1,9 @@
+feature,psi,ks_stat,ks_pval,status
+is_localized_language,0.0,0.0172,0.9911,OK
+hist_sub_pct_14d,0.1532,0.1719,0.0,WARNING
+artist_sim_to_top_converters,0.0334,0.0437,0.1708,OK
+aspect_ratio_16:9,0.0,0.0026,1.0,OK
+language_en,0.0,0.025,0.8156,OK
+market_presence_score,0.0607,0.1125,0.0,WARNING
+popularity,0.0718,0.0901,0.0001,WARNING
+hist_sub_pct_7d,0.1436,0.0964,0.0,WARNING

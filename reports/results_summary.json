@@ -1,0 +1,94 @@
+{
+  "model_fit": {
+    "test_sub_percentage_mae": 0.0439925637999728
+  },
+  "power_analysis": {
+    "baseline_cpr_mean": 1.8830609061274852,
+    "baseline_cpr_std": 0.4631435314586761,
+    "target_relative_cpr_reduction": 0.1,
+    "absolute_delta_usd": 0.18830609061274853,
+    "cohens_dz": 0.4065825771541626,
+    "alpha": 0.05,
+    "power": 0.8,
+    "required_campaigns_per_variant": 48
+  },
+  "hypothesis_test": {
+    "n_campaigns": 120,
+    "heuristic_mean_cpr": 1.8830609061274852,
+    "ml_mean_cpr": 1.3585491021572509,
+    "relative_cpr_change": -0.27854213438528275,
+    "cpr_ci_95": [
+      -0.3096145531799487,
+      -0.24930467923538022
+    ],
+    "cpr_paired_t_stat": -12.405957427815588,
+    "cpr_paired_t_pval": 3.443468617335971e-23,
+    "cpr_wilcoxon_stat": 34.0,
+    "cpr_wilcoxon_pval": 6.800296969154968e-21,
+    "heuristic_mean_ctr": 0.05002590266000501,
+    "ml_mean_ctr": 0.06276406436023607,
+    "relative_ctr_lift": 0.2546313214337067,
+    "ctr_ci_95": [
+      0.21765589893020224,
+      0.29241340354819884
+    ],
+    "ctr_paired_t_pval": 1.0875816845875224e-26,
+    "ctr_wilcoxon_pval": 1.5555647814611116e-20,
+    "total_spend_usd": 216218.12000000002,
+    "registrations_heuristic": 123470,
+    "registrations_ml": 167491,
+    "incremental_registrations_saved": 44021,
+    "mde_threshold": -0.04,
+    "mde_exceeded": true
+  },
+  "uplift_qini": {
+    "qini_auc": 0.040759583552352034,
+    "auuc": 0.0619851432074265,
+    "n_holdout_obs": 456
+  },
+  "robustness": {
+    "api_outage_fallback": {
+      "normal_mean_cpr": 1.365432723667202,
+      "fallback_mean_cpr": 1.3482377734915503,
+      "relative_cpr_degradation": -0.01259304092952337,
+      "wilcoxon_pval": 0.05136250370980139,
+      "no_significant_degradation": true
+    },
+    "idfa_att_sensitivity": {
+      "aggregated_mean_cpr": 1.3633064115556048,
+      "heuristic_mean_cpr": 1.8830609061274852,
+      "relative_cpr_reduction_vs_heuristic": 0.2760157639514462,
+      "idfa_resilient": true
+    },
+    "template_cold_start": {
+      "n_held_out_templates": 240,
+      "n_eval_campaigns_unseen": 116,
+      "unseen_template_mean_cpr": 1.6503530467705645,
+      "unseen_template_mean_ctr": 0.056722556404162516
+    }
+  },
+  "double_ml": {
+    "ate_sub_percentage": 0.041925665283239995,
+    "ate_std_error": 0.006337580806724821,
+    "ate_ci_95": [
+      0.029504006902059343,
+      0.054347323664420646
+    ],
+    "channel_cates": {
+      "Facebook": 0.07182293879878847,
+      "Google_UAC": 0.034608071616267666,
+      "TikTok": 0.031486091693484645
+    },
+    "n_holdout_obs": 456
+  },
+  "sample_counterfactual": {
+    "already_in_top_k": false,
+    "original_rank": 120,
+    "original_score": 0.12134033441543579,
+    "cutoff_score": 0.25777673721313477,
+    "new_score": 0.11667319387197495,
+    "counterfactual_text": "Currently #120 (score=0.1213 vs cutoff=0.2578). Switching to 9:16 Motion Cover changes predicted score to 0.1167."
+  },
+  "sample_mindfuse_narrative": "**Artist_022_K-Pop** (K-Pop, 1:1 Kinetic Text, lang=ja) ranked **#1** for **JP / TikTok (Feed)** with a predicted share-of-registrations of **0.375**. Key drivers: hist sub pct 14d (boosted by +0.077); is localized language (boosted by +0.069); artist sim to top converters (boosted by +0.019).",
+  "kubeflow_pipeline_yaml": "/Users/injy/Desktop/DS_project/Automating-Content-Marketing-User-Acquisition-with-XGBoost-Pre-Ranking-Spotify-Style-/kubeflow/spotify_prerank_pipeline.yaml"
+}
